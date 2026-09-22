@@ -12,5 +12,17 @@ wheels/
 # Virtual environments
 .venv
 
+# Lock files
+.~lock.*
+
+# VS Code
+.vscode/
+
 # Datasets
 datasets/
+datasets/vihsd
+datasets/vithsd
+datasets/VOZ-HSD
+
+# Experiments
+draft/
