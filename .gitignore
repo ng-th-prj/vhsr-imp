@@ -26,3 +26,10 @@ datasets/VOZ-HSD
 
 # Experiments
 draft/
+
+# Training artifacts
+runs/
+models/
+
+# Local learning reports
+/learn/
