@@ -1,5 +1,6 @@
 """Few-shot examples and evaluation exclusions for the ViHSD pilot."""
 
+# Few-shot examples carried over from the paper/pilot prompt.
 PAPER_EXAMPLES = [
     {
         "content": 'có học thức chỉ tiếc văn hoá quá kém ...ý thức thua cả một con chó',
@@ -79,6 +80,7 @@ PAPER_EXAMPLES = [
     },
 ]
 
+# Extra examples used by the pass-1 prompt variants.
 PASS1_EXAMPLES = [
     {
         "content": 'Anh Thi nào đi đăng ký rủ anh nhé.',
@@ -171,6 +173,7 @@ PASS1_EXAMPLES = [
     },
 ]
 
+# Extra examples used by the pass-2 prompt variants.
 PASS2_EXAMPLES = [
     {
         "content": 'Khinh ng,khẩu nghiệp,sân si,có ngày tr cho bà ăn xin đấy nha,hok có đất mà chôn thân đấy',
@@ -266,6 +269,7 @@ PASS2_EXAMPLES = [
     },
 ]
 
+# Leakage guard: comments shown as few-shot examples are never evaluated on.
 EXCLUDED_CONTENTS = {
     ex["content"]
     for ex in PAPER_EXAMPLES + PASS1_EXAMPLES + PASS2_EXAMPLES

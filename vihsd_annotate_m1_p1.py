@@ -8,10 +8,12 @@ import pandas as pd
 from llm_target_fix_m1_p1 import TargetLevelSchema
 
 
+# Split CSVs (train.csv, dev.csv, test.csv) are read from this directory.
 INPUT_DIR = Path("datasets/vihsd")
 
 
 def _resume_index(output_path):
+    # Resume at max(source_idx)+1: rows are appended in order, and only the index column is read.
     if not output_path.exists() or output_path.stat().st_size == 0:
         return 0
 
@@ -22,6 +24,7 @@ def _resume_index(output_path):
 
 
 def _annotate(idx, text):
+    # One LLM call per row; returns the flat record appended to the CSV.
     annotation = TargetLevelSchema()
     annotation.llm_call(text)
 
@@ -38,6 +41,7 @@ def _annotate(idx, text):
 
 
 def _append_row(output_path, row):
+    # Append one row, writing the header only when the file is new or empty.
     write_header = (
         not output_path.exists()
         or output_path.stat().st_size == 0
@@ -51,6 +55,7 @@ def _append_row(output_path, row):
 
 
 def _parse_args():
+    # CLI: split selection, concurrency, and an optional slice/output override.
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--split",
@@ -75,6 +80,8 @@ def _parse_args():
         default=None,
     )
     args = parser.parse_args()
+
+    # Fail fast on nonsensical concurrency or slice sizes.
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     if args.limit is not None and args.limit < 1:
@@ -84,12 +91,16 @@ def _parse_args():
 
 def main():
     args = _parse_args()
+
+    # Read the selected split; output defaults to a pass-specific CSV unless --output is set.
     input_path = INPUT_DIR / f"{args.split}.csv"
     output_path = args.output or Path(
         f"vihsd_{args.split}_m1_p1.csv"
     )
 
     df = pd.read_csv(input_path)
+
+    # source_idx is read_csv's 0..n-1 index, so it keys df.at; --limit counts pending rows.
     start_idx = _resume_index(output_path)
     end_idx = len(df)
     if args.limit is not None:
@@ -101,12 +112,14 @@ def main():
         f"workers={args.workers} | output={output_path}"
     )
 
+    # Ordered window: futures keyed by source_idx, written strictly in order; max+1 resume holds.
     next_submit = start_idx
     next_write = start_idx
     futures = {}
     executor = ThreadPoolExecutor(max_workers=args.workers)
 
     try:
+        # Prime the window with up to `workers` pending rows.
         while next_submit < min(
             start_idx + args.workers, end_idx
         ):
@@ -117,17 +130,21 @@ def main():
             )
             next_submit += 1
 
+        # Drain in order: a later finished row waits in futures until its predecessor is written.
         while next_write < end_idx:
             future = futures.pop(next_write)
+
             try:
                 row = future.result()
             except Exception as exc:
+                # Stop at first failure: a hole breaks max+1 resume, so the next run retries it.
                 print(
                     f"[ERROR row {next_write}] "
                     f"{type(exc).__name__}: {exc}"
                 )
                 break
 
+            # Append immediately so a crash loses only in-flight rows.
             _append_row(output_path, row)
             print(
                 f"[{next_write + 1}/{len(df)}] "
@@ -140,6 +157,7 @@ def main():
             )
             next_write += 1
 
+            # Slide the window: refill the slot just freed by this write.
             if next_submit < end_idx:
                 futures[next_submit] = executor.submit(
                     _annotate,
@@ -148,6 +166,7 @@ def main():
                 )
                 next_submit += 1
     finally:
+        # Cancel not-yet-started futures and wait for in-flight calls.
         for future in futures.values():
             future.cancel()
         executor.shutdown(wait=True, cancel_futures=True)

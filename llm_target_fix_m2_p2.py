@@ -13,6 +13,7 @@ from vihsd_common import (
 from vihsd_few_shot import PAPER_EXAMPLES, PASS2_EXAMPLES
 
 
+# Read OPENROUTER_API_KEY from .env; a missing/invalid key fails on the first request.
 load_dotenv()
 
 client = OpenAI(
@@ -20,9 +21,11 @@ client = OpenAI(
     api_key=os.environ.get("OPENROUTER_API_KEY"),
 )
 
+# Pass 2 model; a separate model from pass 1 is deliberate: independent opinions.
 MODEL = "deepseek/deepseek-v4-flash-0731"
 
 
+# <<EXAMPLES>> slot filled from the shared sets; framed as independent so pass 1 cannot bias it.
 _PROMPT_TEMPLATE = """
 Bạn là người chú giải TARGET ĐỘC LẬP cho bình luận mạng xã hội
 tiếng Việt, theo định dạng bộ dữ liệu ViTHSD.
@@ -166,11 +169,13 @@ Chỉ trả về JSON đúng schema, không giải thích, không Markdown:
 """
 
 
+# Few-shot example formatting
 def _format_examples():
     blocks = []
     for index, example in enumerate(
         PAPER_EXAMPLES + PASS2_EXAMPLES, 1
     ):
+        # One numbered block per example; JSON-encode comment/output so quotes/newlines cannot break the prompt.
         blocks.append(
             f"VÍ DỤ {index}\n"
             f"Bình luận: "
@@ -178,15 +183,20 @@ def _format_examples():
             f"Kết quả:\n"
             f"{json.dumps(example['output'], ensure_ascii=False)}"
         )
+
+    # Blank line between blocks keeps examples visually separated.
     return "\n\n".join(blocks)
 
 
+# Examples are static, so the prompt is rendered once at import time.
 SYSTEM_PROMPT = _PROMPT_TEMPLATE.replace(
     "<<EXAMPLES>>", _format_examples()
 )
 
 
+# Structured response holder and model call
 class TargetLevelSchema:
+    # Defaults are a neutral annotation (all levels 0) so a partial instance still serializes validly.
     def __init__(
         self,
         levels=None,
@@ -206,9 +216,11 @@ class TargetLevelSchema:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("text must be a non-empty string")
 
+        # Retry transient errors, bad JSON, and schema violations; exhaustion re-raises as RuntimeError.
         for attempt in range(1, max_retries + 1):
             content = None
             try:
+                # temp=0; strict json_schema + require_parameters enforce TARGET_SCHEMA; response-healing repairs JSON.
                 response = client.chat.completions.create(
                     model=MODEL,
                     messages=[
@@ -238,6 +250,7 @@ class TargetLevelSchema:
                     temperature=0.0,
                 )
 
+                # Non-"stop" finish_reason (length/filter) yields truncated content; fail fast so retries log the cause.
                 finish_reason = response.choices[0].finish_reason
                 if finish_reason != "stop":
                     raise ValueError(
@@ -249,8 +262,10 @@ class TargetLevelSchema:
                 if not isinstance(content, str) or not content.strip():
                     raise ValueError("model returned empty content")
 
+                # validate_result enforces exact keys, integer levels 0..3, and a complete debug block.
                 result = validate_result(json.loads(content))
 
+                # Commit state only after full validation so a failed attempt leaves the prior annotation intact.
                 self.levels = {
                     category: result[category]
                     for category in CATEGORIES
@@ -265,6 +280,7 @@ class TargetLevelSchema:
                 ValueError,
                 OpenAIError,
             ) as e:
+                # Log the raw model content so schema and truncation failures are diagnosable.
                 response_preview = (
                     repr(content[:500]) if content else "<empty>"
                 )
@@ -275,6 +291,7 @@ class TargetLevelSchema:
                 )
 
                 if attempt < max_retries:
+                    # Exponential backoff (1s, 2s, 4s, ...) capped at 30s.
                     time.sleep(min(2 ** (attempt - 1), 30))
                     continue
 
@@ -290,7 +307,9 @@ class TargetLevelSchema:
         }
 
 
+# Smoke example
 def main():
+    # Hard-coded comment with inflammatory language and implicit targets for eyeballing pass 2.
     text = (
         "mai tao xin đi làm dân quân xong t đi tìm ra mày "
         "giết mày ad ạ đồ phản động :v "
@@ -300,6 +319,7 @@ def main():
     annotation = TargetLevelSchema()
     annotation.llm_call(text)
 
+    # Pretty-print so the levels and debug evidence can be inspected.
     print(
         json.dumps(
             annotation.to_dict(),

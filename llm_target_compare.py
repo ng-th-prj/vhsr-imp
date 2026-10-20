@@ -13,6 +13,7 @@ from vihsd_common import (
 )
 
 
+# Read OPENROUTER_API_KEY from .env; a missing/invalid key fails on the first request.
 load_dotenv()
 
 client = OpenAI(
@@ -20,9 +21,11 @@ client = OpenAI(
     api_key=os.environ.get("OPENROUTER_API_KEY"),
 )
 
+# Judge model: sees both annotations but must justify its choice from the source text.
 MODEL = "openai/gpt-4.1-mini"
 
 
+# On disagreement the judge re-reads, no majority vote; higher only if both defensible (missed hate costs more).
 SYSTEM_PROMPT = """
 Bạn là GIÁM KHẢO CUỐI CÙNG cho bài toán chấm mức độ TARGET
 trong bình luận mạng xã hội tiếng Việt, theo định dạng ViTHSD.
@@ -134,7 +137,9 @@ Chỉ trả về JSON đúng schema, không giải thích, không Markdown:
 """
 
 
+# Structured response holder and judge call
 class FinalJudgeSchema:
+    # Defaults are a neutral verdict (all levels 0) so a partial instance still serializes validly.
     def __init__(
         self,
         levels=None,
@@ -157,15 +162,18 @@ class FinalJudgeSchema:
         annotation_2,
         max_retries=5,
     ):
+        # clean_annotation normalizes levels/keys so malformed upstream data cannot leak fields into the prompt.
         payload = {
             "text": text,
             "annotation_1": clean_annotation(annotation_1),
             "annotation_2": clean_annotation(annotation_2),
         }
 
+        # Retry transient errors, bad JSON, and schema violations; exhaustion re-raises as RuntimeError.
         for attempt in range(1, max_retries + 1):
             content = None
             try:
+                # temp=0; JSON envelope splits text from annotations; strict schema + require_parameters enforce TARGET_SCHEMA.
                 response = client.chat.completions.create(
                     model=MODEL,
                     messages=[
@@ -197,6 +205,7 @@ class FinalJudgeSchema:
                     temperature=0.0,
                 )
 
+                # Non-"stop" finish_reason (length/filter) yields truncated content; fail fast so retries log the cause.
                 finish_reason = response.choices[0].finish_reason
                 if finish_reason != "stop":
                     raise ValueError(
@@ -208,8 +217,10 @@ class FinalJudgeSchema:
                 if not isinstance(content, str) or not content.strip():
                     raise ValueError("model returned empty content")
 
+                # validate_result enforces exact keys, integer levels 0..3, and a complete debug block.
                 result = validate_result(json.loads(content))
 
+                # Commit state only after full validation so a failed attempt leaves the prior verdict intact.
                 self.levels = {
                     category: result[category]
                     for category in CATEGORIES
@@ -224,6 +235,7 @@ class FinalJudgeSchema:
                 ValueError,
                 OpenAIError,
             ) as e:
+                # Log the raw judge content so schema and truncation failures are diagnosable.
                 response_preview = (
                     repr(content[:500]) if content else "<empty>"
                 )
@@ -234,6 +246,7 @@ class FinalJudgeSchema:
                 )
 
                 if attempt < max_retries:
+                    # Exponential backoff (1s, 2s, 4s, ...) capped at 30s.
                     time.sleep(min(2 ** (attempt - 1), 30))
                     continue
 
@@ -250,6 +263,7 @@ class FinalJudgeSchema:
         }
 
 
+# Smoke example
 def main():
     text = (
         "Mấy con cá đàn áp dân, từ dân mà ra, "
@@ -257,6 +271,7 @@ def main():
         "để quay lại đàn áp dân"
     )
 
+    # Conflicting stand-ins: pass 1 and pass 2 flip groups/politics; judge must resolve each target from the text.
     annotation_1 = {
         "individuals": 0,
         "groups": 1,
@@ -290,6 +305,7 @@ def main():
         annotation_2=annotation_2,
     )
 
+    # Pretty-print so the final levels and debug rationale can be inspected.
     print(
         json.dumps(
             judge.to_dict(),

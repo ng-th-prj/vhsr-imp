@@ -12,6 +12,7 @@ from vihsd_common import CATEGORIES
 from vihsd_few_shot import EXCLUDED_CONTENTS
 
 
+# ViTHSD column spelling -> the snake_case names used by CATEGORIES.
 VITH_RENAME = {
     "individual": "individuals",
     "groups": "groups",
@@ -21,7 +22,10 @@ VITH_RENAME = {
 }
 
 
+# Ground truth
+
 def _majority(series):
+    # Ties take the first mode (pandas order); fallback covers an all-NaN series where mode() is empty.
     modes = series.mode()
     if modes.empty:
         return int(series.iloc[0])
@@ -30,6 +34,7 @@ def _majority(series):
 
 def _load_gt():
     frames = []
+    # xlsx-derived CSVs carry an unnamed index column; drop it if present instead of assuming a schema.
     for split in ["train", "dev", "test"]:
         frame = pd.read_csv(
             ROOT / f"datasets/vithsd/{split}.xlsx.csv"
@@ -43,6 +48,8 @@ def _load_gt():
     gt = pd.concat(frames, ignore_index=True)
     gt = gt.rename(columns=VITH_RENAME)
     gt = gt[["content", "vith_split", *CATEGORIES]]
+
+    # Collapse duplicates across splits by per-category majority; vith_split keeps first-seen provenance.
     aggregated = gt.groupby("content", as_index=False).agg(
         {
             "vith_split": "first",
@@ -57,11 +64,16 @@ def _load_gt():
     return aggregated
 
 
+# Prediction access
+
 def _levels(frame, prefix=""):
+    # Pass-1/pass-2 predictions use prefixed columns; the final prediction uses bare CATEGORIES names.
     if prefix:
         return frame[[f"{prefix}_{c}" for c in CATEGORIES]]
     return frame[CATEGORIES]
 
+
+# Metrics (per category; levels are 0..3 severity)
 
 def _accuracy(pred, true):
     if not len(pred):
@@ -70,6 +82,7 @@ def _accuracy(pred, true):
 
 
 def _macro_f1(pred, true):
+    # Macro F1 skips empty classes and classes with tp == 0, so one unlearned class cannot zero the average.
     scores = []
     for label in (0, 1, 2, 3):
         tp = int(((pred == label) & (true == label)).sum())
@@ -87,6 +100,7 @@ def _macro_f1(pred, true):
 
 
 def _qwk(pred, true):
+    # QWK over 4 ordinal levels; n is the example count, so matrix is a raw pred x true confusion matrix.
     n = len(pred)
     if n == 0:
         return 0.0
@@ -94,10 +108,14 @@ def _qwk(pred, true):
     matrix = np.zeros((size, size))
     for p, t in zip(pred, true):
         matrix[int(p), int(t)] += 1
+
+    # Squared distance normalised to [0, 1]; identical labels get weight 0.
     weights = np.array(
         [[(i - j) ** 2 for j in range(size)] for i in range(size)]
     ) / (size - 1) ** 2
     actual = (matrix * weights).sum() / n
+
+    # Marginals yield expected counts totaling n; the later /n turns the weighted sum per-example.
     expected = np.outer(
         matrix.sum(axis=1), matrix.sum(axis=0)
     ) / n
@@ -108,6 +126,7 @@ def _qwk(pred, true):
 
 
 def _presence(pred, true):
+    # Binary collapse: any positive level is a presence hit; this measures detection regardless of severity.
     pred = pred > 0
     true = true > 0
     tp = int((pred & true).sum())
@@ -124,10 +143,13 @@ def _presence(pred, true):
 
 
 def _exact_match(frame, prefix=""):
+    # All five categories must match at once across the whole vector.
     pred = _levels(frame, prefix)
     true = frame[[f"gt_{c}" for c in CATEGORIES]]
     return float((pred.values == true.values).all(axis=1).mean())
 
+
+# Reporting
 
 def _report(frame, prefix, label):
     print(f"\n=== {label} ===")
@@ -156,6 +178,7 @@ def _confusions(frame, prefix, label):
     for category in CATEGORIES:
         pred = frame[f"{prefix}_{category}"].to_numpy() if prefix else frame[category].to_numpy()
         true = frame[f"gt_{category}"].to_numpy()
+        # Reindex to the full 0..3 grid so missing levels show as zero cells instead of shrinking the table.
         table = pd.crosstab(
             pd.Series(pred, name="pred"),
             pd.Series(true, name="gt"),
@@ -163,6 +186,8 @@ def _confusions(frame, prefix, label):
         print(f"\n{category}")
         print(table.to_string())
 
+
+# CLI
 
 def _parse_args():
     parser = argparse.ArgumentParser()
@@ -189,8 +214,11 @@ def main():
     final = pd.read_csv(args.final)
     gt = _load_gt()
 
+    # Inner join keeps only GT rows; dedupe stops a duplicated content from inflating every metric.
     merged = final.merge(gt, on="content", how="inner")
     merged = merged.drop_duplicates("content", keep="first")
+
+    # Exclude few-shot examples: they are effectively training input even if present in final predictions.
     excluded_present = merged["content"].isin(EXCLUDED_CONTENTS)
     merged = merged[~excluded_present]
 
@@ -202,6 +230,8 @@ def main():
         f"ViTHSD batch mix: "
         f"{merged['vith_split'].value_counts().to_dict()}"
     )
+
+    # Subset annotated by ViTHSD dev/test: closest to a fair held-out view.
     cross_batch = merged[
         merged["vith_split"].isin(["dev", "test"])
     ]
@@ -222,6 +252,7 @@ def main():
         f"({len(judged) / len(merged):.1%})"
     )
 
+    # ViHSD-only rows never influenced prompt/GT; max predicted level should still map to the binary label.
     vih = pd.read_csv(
         ROOT / f"datasets/vihsd/{args.split}.csv"
     )
@@ -236,6 +267,7 @@ def main():
             sanity["max_level"], sanity["label_id"]
         ).to_string()
     )
+    # ViHSD: 1 == OFFENSIVE, 2 == HATE; expect max level 2 and 3 respectively under 0..3 severity.
     for label, expected in [(1, 2), (2, 3)]:
         subset = sanity[sanity["label_id"] == label]
         if len(subset):
@@ -246,8 +278,10 @@ def main():
                 f"{len(subset)} rows"
             )
 
+    # Worst mismatches
     if args.examples:
         merged = merged.copy()
+        # L1 distance over the five severity levels; larger means further off.
         merged["distance"] = (
             _levels(merged).values
             - merged[[f"gt_{c}" for c in CATEGORIES]].values

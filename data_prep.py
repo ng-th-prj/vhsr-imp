@@ -3,9 +3,11 @@ from pathlib import Path
 import pandas as pd
 
 
+# Inputs are CSV exports of the original ViHSD xlsx files.
 BASE = Path(__file__).resolve().parent
 INPUT_DIR = BASE / "datasets" / "vithsd"
 
+# Same five categories, in the same order, as the annotation code uses.
 CATEGORIES = [
     "individuals",
     "groups",
@@ -14,6 +16,7 @@ CATEGORIES = [
     "politics",
 ]
 
+# Source headers use singular/slash forms; normalise them to the category names.
 RENAME = {
     "individual": "individuals",
     "groups": "groups",
@@ -22,6 +25,7 @@ RENAME = {
     "politics": "politics",
 }
 
+# Gold CSVs are written next to this script, one per split.
 OUTPUTS = {
     "train": BASE / "vithsd_train_gold.csv",
     "dev": BASE / "vithsd_dev_gold.csv",
@@ -30,6 +34,7 @@ OUTPUTS = {
 
 
 def _majority(series):
+    # Majority vote collapses duplicate comment annotations; mode ties pick the lowest level.
     modes = series.mode()
     if modes.empty:
         return int(series.iloc[0])
@@ -38,6 +43,7 @@ def _majority(series):
 
 def _load_split(split):
     frame = pd.read_csv(INPUT_DIR / f"{split}.xlsx.csv")
+    # Drop the exported row index and any genuinely empty/error rows.
     frame = frame.drop(columns=["Unnamed: 0"], errors="ignore")
     frame = frame.rename(columns=RENAME)
 
@@ -46,9 +52,11 @@ def _load_split(split):
     frame = frame[frame["content"] != ""]
     frame = frame[frame["content"] != "#ERROR!"]
 
+    # Levels are expected to be numeric already; astype raises otherwise.
     for category in CATEGORIES:
         frame[category] = frame[category].astype(int)
 
+    # Invariant: one row per distinct comment, labels combined by majority vote.
     aggregated = frame.groupby("content", as_index=False).agg(
         {category: _majority for category in CATEGORIES}
     )
@@ -56,6 +64,7 @@ def _load_split(split):
 
 
 def _report(name, frame, excluded):
+    # Print label distribution per category, plus how many rows leakage removal dropped.
     print(f"\n{name}: rows={len(frame)} excluded={excluded}")
     for category in CATEGORIES:
         levels = [
@@ -77,6 +86,7 @@ def main():
     dev_contents = set(dev["content"])
     test_contents = set(test["content"])
 
+    # Leakage removal: train drops dev+test contents, dev drops test; test stays intact.
     clean_train = train[
         ~train["content"].isin(dev_contents | test_contents)
     ]
@@ -86,6 +96,7 @@ def main():
     excluded_train = len(train) - len(clean_train)
     excluded_dev = len(dev) - len(clean_dev)
 
+    # Write every split, then report it (test has no exclusions applied).
     for frame, path in [
         (clean_train, OUTPUTS["train"]),
         (clean_dev, OUTPUTS["dev"]),

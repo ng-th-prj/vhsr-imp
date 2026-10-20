@@ -1,3 +1,4 @@
+# Shared annotation categories; order defines the severity vector from levels_of().
 CATEGORIES = [
     "individuals",
     "groups",
@@ -6,6 +7,7 @@ CATEGORIES = [
     "politics",
 ]
 
+# Per-category evidence: judged text spans plus rationale, untied to severity levels.
 _DEBUG_ENTRY_SCHEMA = {
     "type": "object",
     "properties": {
@@ -19,6 +21,7 @@ _DEBUG_ENTRY_SCHEMA = {
     "additionalProperties": False,
 }
 
+# Response schema: categories are severity 0..3; debug must cover all five even when zero.
 TARGET_SCHEMA = {
     "type": "object",
     "properties": {
@@ -41,13 +44,16 @@ TARGET_SCHEMA = {
     "additionalProperties": False,
 }
 
+# Canonical top-level key set: responses must match it exactly.
 TARGET_KEYS = set(TARGET_SCHEMA["required"])
 
 
 def validate_result(result):
+    # Validate and normalise in place; returns the same dict for chaining.
     if not isinstance(result, dict):
         raise ValueError("response must be a JSON object")
 
+    # Exact key match: rejects both missing fields and model-added extras.
     if set(result) != TARGET_KEYS:
         missing = sorted(TARGET_KEYS - set(result))
         extra = sorted(set(result) - TARGET_KEYS)
@@ -57,6 +63,7 @@ def validate_result(result):
 
     for category in CATEGORIES:
         value = result[category]
+        # bool is an int subclass, so reject it explicitly before the range check.
         if (
             isinstance(value, bool)
             or not isinstance(value, int)
@@ -66,6 +73,7 @@ def validate_result(result):
                 f"{category} must be an integer in 0..3"
             )
 
+    # Debug evidence is required for every category, not just the positive ones.
     debug = result["debug"]
     if not isinstance(debug, dict) or set(debug) != set(CATEGORIES):
         raise ValueError(
@@ -91,6 +99,7 @@ def validate_result(result):
             )
 
         cleaned = []
+        # Normalise spans: strip whitespace, drop empties, keep first occurrence.
         for target in targets:
             target = target.strip()
             if target and target not in cleaned:
@@ -110,6 +119,7 @@ def validate_result(result):
 
 
 def clean_annotation(annotation):
+    # Coerce a possibly partial annotation to canonical shape; missing categories default to 0.
     return {
         **{
             category: int(annotation.get(category, 0))
@@ -121,6 +131,7 @@ def clean_annotation(annotation):
 
 
 def levels_of(annotation):
+    # Fixed-order severity vector used as the model target; missing = 0.
     return tuple(
         int(annotation.get(category, 0)) for category in CATEGORIES
     )
