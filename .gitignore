@@ -33,3 +33,6 @@ models/
 
 # Local learning reports
 /learn/
+
+# Labeling process
+labeling_process/label
