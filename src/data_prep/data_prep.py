@@ -4,8 +4,8 @@ import pandas as pd
 
 
 # Inputs are CSV exports of the original ViHSD xlsx files.
-BASE = Path(__file__).resolve().parent
-INPUT_DIR = BASE / "datasets" / "vithsd"
+BASE = Path(__file__).resolve().parents[2]
+INPUT_DIR = BASE / "data" / "vithsd_cleaned" / "raw"
 
 # Same five categories, in the same order, as the annotation code uses.
 CATEGORIES = [
@@ -25,11 +25,11 @@ RENAME = {
     "politics": "politics",
 }
 
-# Gold CSVs are written next to this script, one per split.
+# Gold CSVs are written to data/vithsd_cleaned/, one per split.
 OUTPUTS = {
-    "train": BASE / "vithsd_train_gold.csv",
-    "dev": BASE / "vithsd_dev_gold.csv",
-    "test": BASE / "vithsd_test_gold.csv",
+    "train": BASE / "data" / "vithsd_cleaned" / "vithsd_train_gold.csv",
+    "dev": BASE / "data" / "vithsd_cleaned" / "vithsd_dev_gold.csv",
+    "test": BASE / "data" / "vithsd_cleaned" / "vithsd_test_gold.csv",
 }
 
 

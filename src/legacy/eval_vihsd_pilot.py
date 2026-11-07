@@ -5,8 +5,8 @@ import sys
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src" / "vihsd_silver"))
 
 from vihsd_common import CATEGORIES
 from vihsd_few_shot import EXCLUDED_CONTENTS
@@ -37,7 +37,7 @@ def _load_gt():
     # xlsx-derived CSVs carry an unnamed index column; drop it if present instead of assuming a schema.
     for split in ["train", "dev", "test"]:
         frame = pd.read_csv(
-            ROOT / f"datasets/vithsd/{split}.xlsx.csv"
+            ROOT / f"data/vithsd_cleaned/raw/{split}.xlsx.csv"
         )
         frame = frame.drop(
             columns=["Unnamed: 0"], errors="ignore"
@@ -205,7 +205,7 @@ def _parse_args():
     )
     args = parser.parse_args()
     if args.final is None:
-        args.final = Path(f"vihsd_{args.split}_final.csv")
+        args.final = ROOT / "data/vihsd/silver" / f"vihsd_{args.split}_final.csv"
     return args
 
 
@@ -254,7 +254,7 @@ def main():
 
     # ViHSD-only rows never influenced prompt/GT; max predicted level should still map to the binary label.
     vih = pd.read_csv(
-        ROOT / f"datasets/vihsd/{args.split}.csv"
+        ROOT / f"data/vihsd/raw/{args.split}.csv"
     )
     vih["source_idx"] = range(len(vih))
     gt_contents = set(gt["content"])

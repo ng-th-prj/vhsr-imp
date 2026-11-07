@@ -8,6 +8,9 @@ import pandas as pd
 from llm_target_compare import FinalJudgeSchema
 from vihsd_common import CATEGORIES
 
+ROOT = Path(__file__).resolve().parents[2]
+SILVER_DIR = ROOT / "data" / "vihsd" / "silver"
+
 
 def _parse_debug(value):
     # Tolerate JSON strings or decoded dicts; fall back to an empty per-category skeleton.
@@ -203,15 +206,9 @@ def main():
     args = _parse_args()
 
     # Paths: passes default to split-specific pass CSVs; output gets its own final CSV.
-    pass1_path = args.pass1 or Path(
-        f"vihsd_{args.split}_m1_p1.csv"
-    )
-    pass2_path = args.pass2 or Path(
-        f"vihsd_{args.split}_m2_p2.csv"
-    )
-    output_path = args.output or Path(
-        f"vihsd_{args.split}_final.csv"
-    )
+    pass1_path = args.pass1 or SILVER_DIR / f"vihsd_{args.split}_m1_p1.csv"
+    pass2_path = args.pass2 or SILVER_DIR / f"vihsd_{args.split}_m2_p2.csv"
+    output_path = args.output or SILVER_DIR / f"vihsd_{args.split}_final.csv"
 
     merged = _load_merged_passes(pass1_path, pass2_path)
 

@@ -1,17 +1,18 @@
 """Extract labeled text/paragraph rows from text_chunks_labelled.csv.
 
-Run with: uv run python labeling_process/train/extract_labeled_text_rows.py
+Run with: uv run python src/labeling/extract_labeled_text_rows.py
 
-Output: labeling_process/train/text_chunks_training.csv
+Output: data/reddit_scrape/train/text_chunks_training.csv
 """
 
 from pathlib import Path
 
 import pandas as pd  # pyright: ignore[reportMissingImports]
 
-BASE = Path(__file__).resolve().parent
-SOURCE = BASE / "text_chunks_labelled.csv"
-OUTPUT = BASE / "text_chunks_training.csv"
+BASE = Path(__file__).resolve().parents[2]
+TRAIN_DATA = BASE / "data" / "reddit_scrape" / "train"
+SOURCE = TRAIN_DATA / "text_chunks_labelled.csv"
+OUTPUT = TRAIN_DATA / "text_chunks_training.csv"
 
 LABELS = [
     "individuals_text",

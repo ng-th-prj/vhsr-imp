@@ -6,11 +6,11 @@ injects them under the names the existing batch drivers import, so the proven
 resume/ordered-write logic is reused without duplicating it.
 
 Examples:
-    uv run python run_silver_fix.py annotate --pass p1 --split dev \
+    uv run python src/vihsd_silver/run_silver_fix.py annotate --pass p1 --split dev \
         --output runs/silver_fix/dev_p1.csv
-    uv run python run_silver_fix.py annotate --pass p2 --split dev \
+    uv run python src/vihsd_silver/run_silver_fix.py annotate --pass p2 --split dev \
         --output runs/silver_fix/dev_p2.csv
-    uv run python run_silver_fix.py adjudicate --split dev \
+    uv run python src/vihsd_silver/run_silver_fix.py adjudicate --split dev \
         --pass1 runs/silver_fix/dev_p1.csv \
         --pass2 runs/silver_fix/dev_p2.csv \
         --output runs/silver_fix/dev_final.csv
@@ -28,6 +28,9 @@ import llm_silver_compare
 import llm_silver_fix_common
 import llm_silver_fix_m1_p1
 import llm_silver_fix_m1_p2
+
+# Drivers are runpy'd from this directory, independent of the caller's CWD.
+SCRIPT_DIR = Path(__file__).resolve().parent
 
 
 # Module-alias mechanism: drivers import legacy llm_target_fix_* names; alias ours there, then runpy.
@@ -105,7 +108,7 @@ def main():
         if args.pass_name == "p1":
             # `llm_target_fix_m1_p1` is the name imported by the p1 driver.
             _run(
-                "vihsd_annotate_m1_p1.py",
+                str(SCRIPT_DIR / "vihsd_annotate_m1_p1.py"),
                 "llm_target_fix_m1_p1",
                 llm_silver_fix_m1_p1,
                 argv,
@@ -113,7 +116,7 @@ def main():
         else:
             # The p2 driver historically imports the m2_p2 module name.
             _run(
-                "vihsd_annotate_m2_p2.py",
+                str(SCRIPT_DIR / "vihsd_annotate_m2_p2.py"),
                 "llm_target_fix_m2_p2",
                 llm_silver_fix_m1_p2,
                 argv,
@@ -133,7 +136,7 @@ def main():
         argv += ["--limit", str(args.limit)]
 
     _run(
-        "vihsd_adjudicate.py",
+        str(SCRIPT_DIR / "vihsd_adjudicate.py"),
         "llm_target_compare",
         llm_silver_compare,
         argv,

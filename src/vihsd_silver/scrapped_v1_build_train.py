@@ -12,9 +12,9 @@ Silver rows carry a lower per-example weight. Default 0.5 uniform; the
 judge-adjudicated tier can be down-weighted further with --judged-mult.
 
 Usage:
-    uv run python scrapped_v1_build_train.py
-    uv run python scrapped_v1_build_train.py --silver-weight 0.25
-    uv run python scrapped_v1_build_train.py --silver-weight 0.5 --judged-mult 0.5
+    uv run python src/vihsd_silver/scrapped_v1_build_train.py
+    uv run python src/vihsd_silver/scrapped_v1_build_train.py --silver-weight 0.25
+    uv run python src/vihsd_silver/scrapped_v1_build_train.py --silver-weight 0.5 --judged-mult 0.5
 """
 
 import argparse
@@ -25,7 +25,9 @@ import pandas as pd
 from vihsd_common import CATEGORIES
 from vihsd_few_shot import EXCLUDED_CONTENTS
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[2]
+GOLD_DIR = BASE / "data" / "vithsd_cleaned"
+SILVER_DIR = BASE / "data" / "vihsd" / "silver"
 POOL_PATH = BASE / "runs/scrapped_v1/scrapped_v1_train.csv"
 META_PATH = BASE / "runs/scrapped_v1/scrapped_v1_train_meta.json"
 
@@ -40,7 +42,7 @@ def _load(path):
 
 
 def _load_gold(split):
-    frame = _load(BASE / f"vithsd_{split}_gold.csv")
+    frame = _load(GOLD_DIR / f"vithsd_{split}_gold.csv")
     frame["key"] = frame["content"]
     return frame
 
@@ -73,8 +75,8 @@ def _report(name, frame, removed=None):
 def build(
     silver_weight,
     judged_mult,
-    silver_dev=BASE / "vihsd_dev_final.csv",
-    silver_test=BASE / "vihsd_test_final.csv",
+    silver_dev=SILVER_DIR / "vihsd_dev_final.csv",
+    silver_test=SILVER_DIR / "vihsd_test_final.csv",
 ):
     # Load sources
     gold_train = _load_gold("train")
@@ -184,7 +186,7 @@ def build(
         "removals": removals,
         "categories": list(CATEGORIES),
         "source_files": [
-            "vithsd_train_gold.csv",
+            "data/vithsd_cleaned/vithsd_train_gold.csv",
             str(silver_dev),
             str(silver_test),
         ],
@@ -206,13 +208,13 @@ def main():
     parser.add_argument(
         "--silver-dev",
         type=Path,
-        default=BASE / "vihsd_dev_final.csv",
+        default=SILVER_DIR / "vihsd_dev_final.csv",
         help="Silver labels for the ViHSD dev split",
     )
     parser.add_argument(
         "--silver-test",
         type=Path,
-        default=BASE / "vihsd_test_final.csv",
+        default=SILVER_DIR / "vihsd_test_final.csv",
         help="Silver labels for the ViHSD test split",
     )
     parser.add_argument("--output", type=Path, default=POOL_PATH)

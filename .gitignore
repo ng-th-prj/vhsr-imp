@@ -18,14 +18,14 @@ wheels/
 # VS Code
 .vscode/
 
-# Datasets
-datasets/
-datasets/vihsd
-datasets/vithsd
-datasets/VOZ-HSD
-
-# Experiments
-draft/
+# Data and models are hosted on Hugging Face; only the provenance READMEs are tracked.
+data/**
+!data/**/
+!data/**/README.md
+# Upstream dataset clones (own .git); never add them as embedded repos.
+data/vithsd_cleaned/raw/
+data/vihsd/raw/
+data/voz_hsd/
 
 # Training artifacts
 runs/
@@ -33,6 +33,3 @@ models/
 
 # Local learning reports
 /learn/
-
-# Labeling process
-labeling_process/label

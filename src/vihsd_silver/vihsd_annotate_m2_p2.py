@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from llm_target_fix_m1_p1 import TargetLevelSchema
+from llm_target_fix_m2_p2 import TargetLevelSchema
 
 
-# Split CSVs (train.csv, dev.csv, test.csv) are read from this directory.
-INPUT_DIR = Path("datasets/vihsd")
+# Split CSVs (train.csv, dev.csv, test.csv) are read from the raw ViHSD clone.
+ROOT = Path(__file__).resolve().parents[2]
+INPUT_DIR = ROOT / "data" / "vihsd" / "raw"
+SILVER_DIR = ROOT / "data" / "vihsd" / "silver"
 
 
 def _resume_index(output_path):
@@ -94,9 +96,7 @@ def main():
 
     # Read the selected split; output defaults to a pass-specific CSV unless --output is set.
     input_path = INPUT_DIR / f"{args.split}.csv"
-    output_path = args.output or Path(
-        f"vihsd_{args.split}_m1_p1.csv"
-    )
+    output_path = args.output or SILVER_DIR / f"vihsd_{args.split}_m2_p2.csv"
 
     df = pd.read_csv(input_path)
 
@@ -107,7 +107,7 @@ def main():
         end_idx = min(len(df), start_idx + args.limit)
 
     print(
-        f"Pass 1 | split={args.split} | rows={len(df)} | "
+        f"Pass 2 | split={args.split} | rows={len(df)} | "
         f"start={start_idx} end={end_idx} | "
         f"workers={args.workers} | output={output_path}"
     )

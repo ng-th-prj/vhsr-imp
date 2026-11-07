@@ -1,6 +1,6 @@
 """Join multimodal-test-data_part*.csv into one multimodal-test-data.csv.
 
-Run with: uv run python join_multimodal_test_data.py
+Run with: uv run python src/data_prep/join_multimodal_test_data.py
 """
 
 import re
@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pandas as pd  # pyright: ignore[reportMissingImports]
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data" / "reddit_scrape" / "test"
 PATTERN = "multimodal-test-data_part*.csv"
-OUTPUT = ROOT / "multimodal-test-data.csv"
+OUTPUT = DATA / "multimodal-test-data.csv"
 
 
 def part_number(path: Path) -> int:
@@ -21,9 +22,9 @@ def part_number(path: Path) -> int:
 
 
 def main() -> None:
-    files = sorted(ROOT.glob(PATTERN), key=part_number)
+    files = sorted(DATA.glob(PATTERN), key=part_number)
     if not files:
-        raise SystemExit(f"No files matching {PATTERN} in {ROOT}")
+        raise SystemExit(f"No files matching {PATTERN} in {DATA}")
 
     frames = []
     expected_columns = None
