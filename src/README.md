@@ -32,6 +32,9 @@ src/
 │   ├── merge_chunk_labels_round2.py     round-2 slice labels -> train/text_chunks_labelled.csv
 │   ├── llm_train_label_images_reddit.py prepare|merge image batches -> train/images_labeled.csv
 │   └── llm_train_label_data_reddit.py   text|image LLM labeling (resumed, --dry-run)
+├── demo/
+│   ├── app.py                           Gradio demo: score one post (text + images) with the exported models
+│   └── README.md                        how to run it, checkpoints, first-run downloads, limitations
 └── legacy/                              historical one-off scripts, kept for provenance
 ```
 
@@ -78,6 +81,21 @@ uv run python src/labeling/llm_train_label_data_reddit.py image --dry-run --limi
 `merge_chunk_labels_round1.py` / `merge_chunk_labels_round2.py` consume the slice indices in
 `data/reddit_scrape/labeling/train_text_chunks_round{1,2}/`; those `index.json` files still hold
 absolute pre-restructure paths, so re-run the labeling step to regenerate batches before merging.
+
+## demo
+
+Local Gradio app that scores one Reddit post (text + optional images) with the exported models:
+the v3 BamiBERT text run and the EasyOCR + SigLIP2 image ensemble. Levels follow the ViTHSD
+scheme (`0 NORMAL`, `1 CLEAN`, `2 OFFENSIVE`, `3 HATE`) per target.
+
+```bash
+uv run python src/demo/app.py     # serves http://127.0.0.1:7860
+```
+
+`src/demo/README.md` lists the required checkpoints (`models/v3_bamibert/B`,
+`models/mm_image/{ocr,clip}`, `runs/mm/image/ensemble/summary.json`), the first-run EasyOCR /
+SigLIP2 downloads and the limitations. `demo_smoke_test.ipynb` at the repository root reproduces
+the saved tuned predictions through the same module.
 
 ## legacy
 

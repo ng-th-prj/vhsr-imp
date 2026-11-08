@@ -161,6 +161,9 @@ class EmbeddingHead(nn.Module):
 # uitnlp/visobert has only sentencepiece.bpe.model, which transformers 5 fails to convert; 5CD-AI's
 # continued-pretraining copy ships its tokenizer.json (ids = spm ids + 1, the XLM-R fairseq offset, 15,004 rows).
 TOKENIZER_FILES = {"uitnlp/visobert": ("5CD-AI/visobert-14gb-corpus", "tokenizer.json")}
+# Backbones that reuse another repo's tokenizer: uitnlp/CafeBERT is XLM-R large continued-pretrained on Vietnamese
+# and ships the byte-identical sentencepiece.bpe.model (sha256 cfc8146a...), but no loadable tokenizer config.
+TOKENIZER_REPOS = {"uitnlp/CafeBERT": "FacebookAI/xlm-roberta-large"}
 
 # Backbones pretrained on word-segmented Vietnamese (syllables of one word joined by "_", e.g. "Tô_Lâm").
 # Their vocabulary has the joined forms, so raw comments must be segmented before tokenizing or whole
@@ -205,7 +208,7 @@ def load_tokenizer(model_name=MODEL_NAME):
             bos_token="<s>", eos_token="</s>", unk_token="<unk>", pad_token="<pad>",
             cls_token="<s>", sep_token="</s>", mask_token="<mask>",
         )
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_REPOS.get(model_name, model_name))
     return SegmentedTokenizer(tokenizer) if model_name in SEGMENTED_BACKBONES else tokenizer
 
 
