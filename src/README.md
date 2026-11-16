@@ -85,17 +85,18 @@ absolute pre-restructure paths, so re-run the labeling step to regenerate batche
 ## demo
 
 Local Gradio app that scores one Reddit post (text + optional images) with the exported models:
-the v3 BamiBERT text run and the EasyOCR + SigLIP2 image ensemble. Levels follow the ViTHSD
-scheme (`0 NORMAL`, `1 CLEAN`, `2 OFFENSIVE`, `3 HATE`) per target.
+the text run recommended by `runs/final_evaluation/recommendation.json` (XLM-R large v3 B today;
+`DEMO_TEXT_CHECKPOINT` overrides the checkpoint) and the EasyOCR + SigLIP2 image ensemble. Levels
+follow the ViTHSD scheme (`0 NORMAL`, `1 CLEAN`, `2 OFFENSIVE`, `3 HATE`) per target.
 
 ```bash
 uv run python src/demo/app.py     # serves http://127.0.0.1:7860
 ```
 
-`src/demo/README.md` lists the required checkpoints (`models/v3_bamibert/B`,
+`src/demo/README.md` lists the required checkpoints (`models/backbones/xlmrl/v3/B`,
 `models/mm_image/{ocr,clip}`, `runs/mm/image/ensemble/summary.json`), the first-run EasyOCR /
 SigLIP2 downloads and the limitations. `demo_smoke_test.ipynb` at the repository root reproduces
-the saved tuned predictions through the same module.
+the recommended run's saved predictions through the same module.
 
 ## legacy
 
