@@ -1,9 +1,11 @@
 """Local Gradio demo: score one Reddit post for the five hate targets.
 
-Text: the v3 BamiBERT run (`models/v3_bamibert/B`), exactly as `v3_text_training.ipynb`
-evaluates it — the post text is split into title/paragraph pieces with
-`multimodal_common.split_post_text`, every piece is decoded with the run's tuned presence
-thresholds, and the per-category max over pieces is the post prediction.
+Text: the text model that `runs/final_evaluation/recommendation.json` recommends (currently the
+XLM-R large v3 run B, `models/backbones/xlmrl/v3/B`), scored exactly as the evaluation does it —
+the post text is split into title/paragraph pieces with `multimodal_common.split_post_text`,
+every piece is decoded with the run's tuned presence thresholds (`decoding` in the
+recommendation; `argmax` disables the thresholds), and the per-category max over pieces is the
+post prediction. `DEMO_TEXT_CHECKPOINT` overrides the checkpoint path for a side-by-side swap.
 
 Images: the dev-chosen mean ensemble of `image_model_ensemble.ipynb` — EasyOCR (vi+en,
 paragraph=True) text through the OCR BamiBERT plus the SigLIP2 embedding through the CLIP
@@ -18,6 +20,7 @@ module can also be imported from a notebook (see `demo_smoke_test.ipynb`).
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -37,11 +40,44 @@ import multimodal_common as mm
 
 LEVEL_NAMES = ["NORMAL", "CLEAN", "OFFENSIVE", "HATE"]
 
-TEXT_CKPT = "models/v3_bamibert/B"
-OCR_CKPT = "models/mm_image/ocr"
+# The final evaluation's recommendation drives the text branch. Only small JSON is read at import
+# time; these are the values to fall back on when runs/final_evaluation/recommendation.json is absent.
+RECOMMENDATION_JSON = ROOT / "runs" / "final_evaluation" / "recommendation.json"
+RECOMMENDED_TEXT_MODEL_DIR = "runs/backbones/xlmrl/v3/B"  # saved test predictions (smoke test)
+RECOMMENDED_TEXT_CKPT = "models/backbones/xlmrl/v3/B"  # exported best.pt + best_model.json
+RECOMMENDED_DECODING = "tuned"
+TEXT_CKPT_ENV = "DEMO_TEXT_CHECKPOINT"
+
+OCR_CKPT = "models/mm_image/ocr_xlmrl"  # XLM-R large; models/mm_image/ocr is the archived BamiBERT run
 CLIP_CKPT = "models/mm_image/clip"
 IMAGE_SUMMARY = "runs/mm/image/ensemble/summary.json"
 EMBED_MODEL = mm.EMBED_MODEL
+
+
+def _read_recommendation():
+    """The recommendation dict, or {} when the file is missing/unreadable (hardcoded fallbacks)."""
+    try:
+        return json.loads(RECOMMENDATION_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"{RECOMMENDATION_JSON} unreadable ({exc}); using the hardcoded recommendation")
+        return {}
+
+
+RECOMMENDATION = _read_recommendation()
+TEXT_MODEL_DIR = RECOMMENDATION.get("text_model_dir") or RECOMMENDED_TEXT_MODEL_DIR
+TEXT_DECODING = RECOMMENDATION.get("decoding") or RECOMMENDED_DECODING
+# Env override first, so the demo can be pointed at another exported run without editing the file.
+TEXT_CKPT = os.environ.get(TEXT_CKPT_ENV) or RECOMMENDATION.get("text_checkpoint") or RECOMMENDED_TEXT_CKPT
+
+
+def text_thresholds(meta, decoding):
+    """Presence thresholds for `decoding`: the run's tuned ones, or None to argmax over all levels."""
+    if decoding == "argmax":
+        return None
+    if decoding != "tuned":
+        raise ValueError(f"unknown decoding {decoding!r}; expected 'tuned' or 'argmax'")
+    return {c: float(v) for c, v in meta["thresholds"].items()}
+
 
 
 def _read_meta(ckpt_dir):
@@ -59,15 +95,19 @@ class HateTargetScorer:
     def __init__(self):
         self.device = mm.DEVICE
 
-        # Text model: the evaluated v3 run B, its exported thresholds and tokenizer.
-        self.text_model, self.text_meta = mm.load_text_checkpoint(TEXT_CKPT)
+        # Text model: the recommended v3 run (see recommendation.json), its decoding and tokenizer.
+        self.text_ckpt = TEXT_CKPT
+        self.text_model, self.text_meta = mm.load_text_checkpoint(self.text_ckpt)
         self.text_tokenizer = mm.load_tokenizer(self.text_meta["model_name"])
         self.text_max_len = int(self.text_meta["max_len"])
-        self.text_thresholds = {c: float(v) for c, v in self.text_meta["thresholds"].items()}
+        self.text_decoding = TEXT_DECODING
+        self.text_thresholds = text_thresholds(self.text_meta, self.text_decoding)
 
         # Image ensemble: OCR BamiBERT + CLIP embedding head, thresholds tuned on the dev images.
         self.ocr_meta, self.clip_meta = _read_meta(OCR_CKPT), _read_meta(CLIP_CKPT)
         self.ocr_max_len = int(self.ocr_meta["max_len"])
+        # Its own tokenizer: the OCR checkpoint's BamiBERT vocabulary, not the text model's.
+        self.ocr_tokenizer = mm.load_tokenizer(self.ocr_meta["model_name"])
         self.ocr_model = mm.TargetLevelModel(self.ocr_meta["model_name"]).to(self.device)
         self.ocr_model.load_state_dict(
             torch.load(mm.ROOT / OCR_CKPT / self.ocr_meta["checkpoint"], weights_only=True, map_location=self.device)
@@ -143,7 +183,7 @@ class HateTargetScorer:
         evaluated pipeline bit-for-bit on repo images.
         """
         ocr_text = self._ocr_text(image)
-        ocr_probs = mm.predict_probs(self.ocr_model, self.text_tokenizer, [ocr_text], self.ocr_max_len)[0]
+        ocr_probs = mm.predict_probs(self.ocr_model, self.ocr_tokenizer, [ocr_text], self.ocr_max_len)[0]
         clip_probs = mm.predict_embedding_head(self.clip_model, self._embedding(image))[0]
         return ((ocr_probs + clip_probs) / 2.0).astype(np.float32), ocr_text
 
@@ -214,6 +254,12 @@ def build_ui(scorer=None):
         return table, ocr
 
     with gr.Blocks(title="Vietnamese hate-target demo") as demo:
+        text_model_name = scorer.text_meta["model_name"]
+        text_model_label = (
+            f"`{text_model_name}` (v3 run {scorer.text_meta['run']}, `{scorer.text_ckpt}`, "
+            f"{scorer.text_decoding} thresholds)" if "run" in scorer.text_meta
+            else f"`{text_model_name}` (`{scorer.text_ckpt}`, {scorer.text_decoding} thresholds)"
+        )
         gr.Markdown(
             "# Hate-target scoring demo\n"
             "Scores one Reddit post for the five ViTHSD targets: **individuals, groups, religion_creed, "
@@ -222,7 +268,10 @@ def build_ui(scorer=None):
             "(mentioned, no abuse), `2 OFFENSIVE` (abusive words, not aimed at the target), "
             "`3 HATE` (aimed abuse, including sarcasm/metaphor). A post's level is the max of its text "
             "and image levels.\n\n"
-            "**Research prototype:** the models are fine-tuned BamiBERT/SigLIP2 baselines trained partly "
+            f"**Models:** the text branch is the recommended {text_model_label} from "
+            "`runs/final_evaluation/recommendation.json`; the image branch is an OCR BamiBERT + SigLIP2 "
+            "mean ensemble.\n\n"
+            "**Research prototype:** the models are fine-tuned baselines trained partly "
             "on LLM-generated (silver) labels, so predictions are indicative, not ground truth."
         )
         with gr.Row():
