@@ -1,5 +1,0 @@
-- relabel individual-groups columns in vithsd with auto labelling
-- take in the other columns of vithsd to design prompt for auto labelling vihsd
-- auto labelling : prompt + row -> model_1            -> disagree(<60%) -> model_2 -> set
-                              \_> model_1(dif prompt)                             \_> review
-- scrape more data?
