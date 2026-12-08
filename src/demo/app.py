@@ -8,8 +8,8 @@ recommendation; `argmax` disables the thresholds), and the per-category max over
 post prediction. `DEMO_TEXT_CHECKPOINT` overrides the checkpoint path for a side-by-side swap.
 
 Images: the dev-chosen mean ensemble of `image_model_ensemble.ipynb` — EasyOCR (vi+en,
-paragraph=True) text through the OCR BamiBERT plus the SigLIP2 embedding through the CLIP
-head, probabilities averaged and decoded with the ensemble thresholds from
+paragraph=True) text through the OCR BamiBERT plus the frozen SigLIP2 embedding through the
+`clip` head (a small MLP), probabilities averaged and decoded with the ensemble thresholds from
 `runs/mm/image/ensemble/summary.json`; a post's image prediction is the per-category max
 over its images.
 
@@ -49,7 +49,7 @@ RECOMMENDED_DECODING = "tuned"
 TEXT_CKPT_ENV = "DEMO_TEXT_CHECKPOINT"
 
 OCR_CKPT = "models/mm_image/ocr_xlmrl"  # XLM-R large; models/mm_image/ocr is the archived BamiBERT run
-CLIP_CKPT = "models/mm_image/clip"
+CLIP_CKPT = "models/mm_image/clip"  # historical run name; the encoder is SigLIP2
 IMAGE_SUMMARY = "runs/mm/image/ensemble/summary.json"
 EMBED_MODEL = mm.EMBED_MODEL
 
@@ -103,7 +103,7 @@ class HateTargetScorer:
         self.text_decoding = TEXT_DECODING
         self.text_thresholds = text_thresholds(self.text_meta, self.text_decoding)
 
-        # Image ensemble: OCR BamiBERT + CLIP embedding head, thresholds tuned on the dev images.
+        # Image ensemble: OCR BamiBERT + `clip` head over frozen SigLIP2, thresholds tuned on the dev images.
         self.ocr_meta, self.clip_meta = _read_meta(OCR_CKPT), _read_meta(CLIP_CKPT)
         self.ocr_max_len = int(self.ocr_meta["max_len"])
         # Its own tokenizer: the OCR checkpoint's BamiBERT vocabulary, not the text model's.

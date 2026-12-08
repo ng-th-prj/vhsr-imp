@@ -88,6 +88,10 @@ Consumers: `v3_text_training` (`multimodal_common.load_mm_train_text()`), `ocr_r
 
 ## Notes
 
+- 2,317 of the 2,344 train posts have text pieces; the other 27 are image-only. The text pool
+  and the image pool therefore have different post counts and different 10% dev splits: text
+  dev is 241 posts / 963 pieces (train 2,076 / 8,259), image dev is 242 posts / 433 images
+  (train 2,102 / 4,280). The split rule is the same `crc32(post_id)` hash in both cases.
 - The labeling batch JSON files (`batch_*.json`, `slice_*.json`, `index.json`, `EXAMPLES.json`)
   store **absolute paths from before the repository restructure**. They are historical records
   and were intentionally left unchanged, so re-running an old `merge` step needs regenerated

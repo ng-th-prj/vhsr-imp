@@ -83,7 +83,8 @@ demo never writes into `runs/mm/` caches (which are keyed by repository paths).
   (`1 - P(level 0) >= threshold`, then argmax over levels 1–3), `argmax` skips the gate; the
   post level is the per-category max over pieces. Empty/whitespace text returns all `0`.
 - **Images:** EasyOCR (`vi`+`en`, `paragraph=True`) text goes through the OCR BamiBERT (with its own
-  BamiBERT tokenizer); the L2-normalised SigLIP2 pooler embedding goes through the CLIP head; the
+  BamiBERT tokenizer); the L2-normalised SigLIP2 pooler embedding goes through the `clip` head
+  (a small MLP); the
   two probability rows are averaged and decoded with the dev-tuned ensemble thresholds; the post's
   image level is the per-category max over its images. Posts without images report no image levels.
 - **Combined:** `max(text, image)` per category.
@@ -100,7 +101,7 @@ demo never writes into `runs/mm/` caches (which are keyed by repository paths).
 - **Truncation:** each text piece and each OCR text is cut to 192 tokens, so long posts lose their
   tail and text-only images with tiny/low-contrast fonts may give empty OCR.
 - **Image domain:** the image ensemble was trained on Reddit screenshots; memes from other
-  platforms, drawings or photos without text will be scored mostly by the CLIP head and are the
+  platforms, drawings or photos without text will be scored mostly by the `clip` head and are the
   weakest part of the ensemble.
 - **Single post, no caching:** every submit re-runs OCR and both image models for each uploaded
   image (measured 0.35–0.36 s for a one-image post and 4.4–4.5 s for a nine-image post on the
