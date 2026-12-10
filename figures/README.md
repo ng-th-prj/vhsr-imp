@@ -33,4 +33,4 @@ All files are 150 dpi.
 | `compare_image_models.png` | `model_comparison_charts.ipynb` | Image models on image labels: OCR text baseline, `ocr`, `clip`, `fusion`, mean ensemble, argmax vs tuned. |
 | `compare_category_f1_heatmap.png` | `model_comparison_charts.ipynb` | Per-category presence F1 heatmap for v2 on ViTHSD, v3 run B on the multimodal test and the image ensemble on image labels. |
 | `compare_macro_f1.png` | `model_comparison_charts.ipynb` | Category-macro presence F1 (mean over the five categories) for the same rows as the heatmap. |
-| `compare_final_views.png` | `model_comparison_charts.ipynb` | Final multimodal views (text, image, combined 10-dim, post-level union), tuned TL F1, BamiBERT v3 B vs PhoBERT v3 B. |
+| `compare_final_views.png` | `model_comparison_charts.ipynb` | Final multimodal views (text, image, combined 10-dim, post-level union), tuned TL F1, BamiBERT v3 B vs XLM-R large v3 B. |

@@ -17,7 +17,7 @@ data/
 | `vithsd_cleaned/` | authoritative training/dev/test gold (5 targets x levels 0-3) |
 | `vihsd/` | comment-level HATE/OFFENSIVE/CLEAN clone plus LLM silver labels in the ViTHSD target format |
 | `voz_hsd/` | unused reference dataset (never loaded by any script here) |
-| `reddit_scrape/` | the multimodal (text + image) data behind the `mm*` notebooks and BamiBERT v3 |
+| `reddit_scrape/` | the multimodal (text + image) data behind the multimodal/image notebooks and v3 text runs |
 
 Per-folder provenance: [vithsd_cleaned](vithsd_cleaned/README.md),
 [vihsd](vihsd/README.md), [reddit_scrape](reddit_scrape/README.md).

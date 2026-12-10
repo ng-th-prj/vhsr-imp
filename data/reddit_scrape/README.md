@@ -33,7 +33,9 @@ reddit_scrape/
     ├── train_text_chunks_round2/                16 slices of text_chunks_all_processed + labels
     ├── train_text_chunks_draft/                 language-split CSVs + round-1 merged outputs
     ├── test_part1/                              8 batches x 25 test posts + labels
-    └── test_part2/                              7 batches x 25 test posts + labels
+    ├── test_part2/                              7 batches x 25 test posts + labels
+    └── test_image_quality_check/                80-image human vs LLM quality check batches
+                                                 + gold_image_labels.csv
 ```
 
 ## Text pipeline (test)

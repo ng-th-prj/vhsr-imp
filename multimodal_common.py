@@ -130,7 +130,7 @@ class TargetLevelModel(nn.Module):
 
 
 class FusionModel(TargetLevelModel):
-    """BamiBERT [CLS] of the OCR text concatenated with a projected frozen image embedding."""
+    """Encoder [CLS] of the OCR text concatenated with a projected frozen image embedding."""
 
     def __init__(self, embed_dim, base_name=MODEL_NAME, dropout=0.1, proj_dim=256):
         super().__init__(base_name, dropout)

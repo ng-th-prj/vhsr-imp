@@ -4,7 +4,7 @@ Local Gradio demo that scores **one Reddit post** — text plus optional images 
 ViTHSD targets (`individuals`, `groups`, `religion_creed`, `race_ethnicity`, `politics`) on the
 four-level scheme `0 NORMAL`, `1 CLEAN`, `2 OFFENSIVE`, `3 HATE`. The post takes the per-category
 max of its text and image levels. The text model is the one `runs/final_evaluation/recommendation.json`
-picks (XLM-R large v3 B today); the image branch is the OCR BamiBERT + SigLIP2 mean ensemble.
+picks (XLM-R large v3 B today); the image branch is the OCR XLM-R large + SigLIP2 mean ensemble.
 
 ## Run
 
@@ -27,7 +27,7 @@ The text branch is **whatever `runs/final_evaluation/recommendation.json` recomm
 the **XLM-R large v3 run B** (`FacebookAI/xlm-roberta-large`, checkpoint
 `models/backbones/xlmrl/v3/B`, `decoding = tuned`). The module reads `text_checkpoint`,
 `text_model_dir` and `decoding` from that file at import time and falls back to those same values
-if the file is missing; the image branch (OCR BamiBERT + SigLIP2 mean ensemble) is unchanged.
+if the file is missing; the image branch (OCR XLM-R large + SigLIP2 mean ensemble) is unchanged.
 
 To score with another exported run without editing the file:
 
@@ -67,9 +67,9 @@ available).
 - **EasyOCR** (`vi` + `en`) fetches its detection/recognition weights the first time the reader is
   built (`~/.EasyOCR/`); the `vi` model is a few tens of MB.
 - **XLM-R large** (`FacebookAI/xlm-roberta-large`, ~2.2 GB of fp32 weights + sentencepiece model) is
-  the text encoder of the recommended checkpoint; **SigLIP2** processor and weights
-  (`google/siglip2-base-patch16-224`, ~370 MB) plus the BamiBERT encoder for the OCR checkpoint come
-  from the Hugging Face Hub.
+  shared by both branches: the text encoder of the recommended checkpoint and the encoder of the
+  OCR image checkpoint. **SigLIP2** processor and weights
+  (`google/siglip2-base-patch16-224`, ~370 MB) come from the Hugging Face Hub.
   Set `HF_TOKEN` to avoid anonymous-rate-limit warnings; everything is cached afterwards.
 
 Uploaded images are OCR'd through a temporary PNG and embedded from the in-memory image, so the
@@ -82,9 +82,9 @@ demo never writes into `runs/mm/` caches (which are keyed by repository paths).
   recommended run's decoding — `tuned` applies its presence thresholds
   (`1 - P(level 0) >= threshold`, then argmax over levels 1–3), `argmax` skips the gate; the
   post level is the per-category max over pieces. Empty/whitespace text returns all `0`.
-- **Images:** EasyOCR (`vi`+`en`, `paragraph=True`) text goes through the OCR BamiBERT (with its own
-  BamiBERT tokenizer); the L2-normalised SigLIP2 pooler embedding goes through the `clip` head
-  (a small MLP); the
+- **Images:** EasyOCR (`vi`+`en`, `paragraph=True`) text goes through the OCR XLM-R large model (with
+  its own tokenizer loaded from its checkpoint metadata); the L2-normalised SigLIP2 pooler embedding
+  goes through the `clip` head (a small MLP); the
   two probability rows are averaged and decoded with the dev-tuned ensemble thresholds; the post's
   image level is the per-category max over its images. Posts without images report no image levels.
 - **Combined:** `max(text, image)` per category.
@@ -93,8 +93,8 @@ demo never writes into `runs/mm/` caches (which are keyed by repository paths).
 
 - **Silver labels.** The models are fine-tuned on ViTHSD gold plus LLM-generated (silver) Reddit
   labels, so scores are agreement with an annotator LLM, not with humans. On the 586-post test set
-  the recommended pair scores target-level F1 0.400 (text, tuned), 0.404 (image) and 0.436
-  (combined) / 0.439 (post-level union) — this is a research prototype, not a moderation-grade
+  the recommended pair scores target-level F1 0.400 (text, tuned), 0.399 (image) and 0.436
+  (combined) / 0.444 (post-level union) — this is a research prototype, not a moderation-grade
   classifier.
 - **Thresholds** were tuned on the repository's dev split (Reddit screenshots/posts); another
   domain or language mix will be miscalibrated.
@@ -104,7 +104,7 @@ demo never writes into `runs/mm/` caches (which are keyed by repository paths).
   platforms, drawings or photos without text will be scored mostly by the `clip` head and are the
   weakest part of the ensemble.
 - **Single post, no caching:** every submit re-runs OCR and both image models for each uploaded
-  image (measured 0.35–0.36 s for a one-image post and 4.4–4.5 s for a nine-image post on the
+  image (measured 0.27 s for a one-image post and 3.34 s for a nine-image post on the
   RTX 4060; CPU is several times slower). Every submit starts from scratch — nothing is cached.
 - **Per-post batching:** a submit scores its pieces as its own small batch, while the saved test
   predictions came from one batched pass, so a probability sitting exactly on a tuned threshold can

@@ -8,10 +8,10 @@ recommendation; `argmax` disables the thresholds), and the per-category max over
 post prediction. `DEMO_TEXT_CHECKPOINT` overrides the checkpoint path for a side-by-side swap.
 
 Images: the dev-chosen mean ensemble of `image_model_ensemble.ipynb` — EasyOCR (vi+en,
-paragraph=True) text through the OCR BamiBERT plus the frozen SigLIP2 embedding through the
-`clip` head (a small MLP), probabilities averaged and decoded with the ensemble thresholds from
-`runs/mm/image/ensemble/summary.json`; a post's image prediction is the per-category max
-over its images.
+paragraph=True) text through the OCR XLM-R large (`models/mm_image/ocr_xlmrl`) plus the frozen
+SigLIP2 embedding through the `clip` head (a small MLP), probabilities averaged and decoded with the
+ensemble thresholds from `runs/mm/image/ensemble/summary.json`; a post's image prediction is the
+per-category max over its images.
 
 Run the demo with `uv run python src/demo/app.py`. Nothing is loaded at import time, so the
 module can also be imported from a notebook (see `demo_smoke_test.ipynb`).
@@ -103,10 +103,11 @@ class HateTargetScorer:
         self.text_decoding = TEXT_DECODING
         self.text_thresholds = text_thresholds(self.text_meta, self.text_decoding)
 
-        # Image ensemble: OCR BamiBERT + `clip` head over frozen SigLIP2, thresholds tuned on the dev images.
+        # Image ensemble: OCR XLM-R large + `clip` head over frozen SigLIP2, thresholds tuned on the dev images.
         self.ocr_meta, self.clip_meta = _read_meta(OCR_CKPT), _read_meta(CLIP_CKPT)
         self.ocr_max_len = int(self.ocr_meta["max_len"])
-        # Its own tokenizer: the OCR checkpoint's BamiBERT vocabulary, not the text model's.
+        # Its own tokenizer: loaded from the OCR checkpoint's model_name (kept independent of the text
+        # checkpoint so DEMO_TEXT_CHECKPOINT swaps stay safe).
         self.ocr_tokenizer = mm.load_tokenizer(self.ocr_meta["model_name"])
         self.ocr_model = mm.TargetLevelModel(self.ocr_meta["model_name"]).to(self.device)
         self.ocr_model.load_state_dict(
@@ -269,7 +270,7 @@ def build_ui(scorer=None):
             "`3 HATE` (aimed abuse, including sarcasm/metaphor). A post's level is the max of its text "
             "and image levels.\n\n"
             f"**Models:** the text branch is the recommended {text_model_label} from "
-            "`runs/final_evaluation/recommendation.json`; the image branch is an OCR BamiBERT + SigLIP2 "
+            "`runs/final_evaluation/recommendation.json`; the image branch is an OCR XLM-R large + SigLIP2 "
             "mean ensemble.\n\n"
             "**Research prototype:** the models are fine-tuned baselines trained partly "
             "on LLM-generated (silver) labels, so predictions are indicative, not ground truth."
