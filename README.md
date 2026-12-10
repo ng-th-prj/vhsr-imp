@@ -5,6 +5,12 @@ posts. An XLM-R large text classifier is combined with an image ensemble of Easy
 large plus a frozen SigLIP2 embedding head, and the two views are unioned per protected-target
 category.
 
+## Content warning
+
+This is hate-speech research. The executed notebooks and their outputs may display offensive
+social-media examples, including slurs and target-level hate labels, exactly as they appear in the
+source corpora. The examples are reproduced for measurement, not endorsement.
+
 ## What this is
 
 Per-post hate-speech classification for Vietnamese social media, in the ViTHSD scheme: five
@@ -172,3 +178,18 @@ repository** — clone or ask for it separately:
   ensemble adoption, with per-seed traces and bootstrap intervals.
 - `learn/training_configs.md` — hyperparameters and checkpoint provenance per run.
 - `learn/PROJECT_STATUS.md` — what is done, what is open.
+
+## License & attribution
+
+Code and documentation in this repository are released under the [MIT License](LICENSE).
+
+Upstream datasets used here are **not redistributed in this repository** and are themselves
+MIT-licensed:
+
+- **ViTHSD** ([`sonlam1102/vithsd`](https://huggingface.co/datasets/sonlam1102/vithsd), MIT) —
+  Vo, Cuong Nhat, Huynh, Khanh Bao, Luu, Son T, & Do, Trong-Hop (2025). *ViTHSD: exploiting
+  hatred by targets for hate speech detection on Vietnamese social media texts*. Journal of
+  Computational Social Science, 8(2), 30.
+- **ViHSD** ([`sonlam1102/vihsd`](https://huggingface.co/datasets/sonlam1102/vihsd), MIT) —
+  Luu, Son T, Nguyen, Kiet Van, & Nguyen, Ngan Luu-Thuy (2021). *A large-scale dataset for hate
+  speech detection on vietnamese social media texts*. IEA/AIE 2021, Springer, pp. 415–426.
